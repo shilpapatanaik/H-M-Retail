@@ -1,0 +1,7 @@
+{
+  "productId": 101,
+  "productName": "Cotton T-Shirt",
+  "availableQuantity": 50,
+  "reservedQuantity": 5,
+  "status": "AVAILABLE"
+}
