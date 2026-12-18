@@ -5,6 +5,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 
 @SpringBootTest(properties = {
     "product.service.url=http://localhost:8080",
+    "inventory.service.url=http://localhost:8081",
     "spring.datasource.url=jdbc:h2:mem:hm_order_test;DB_CLOSE_DELAY=-1",
     "spring.datasource.driver-class-name=org.h2.Driver",
     "spring.datasource.username=sa",
