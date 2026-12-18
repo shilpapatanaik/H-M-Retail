@@ -7,6 +7,7 @@ pipeline {
     }
 
     stages {
+
         stage('Checkout') {
             steps {
                 echo 'Source code checked out by Jenkins from GitHub.'
@@ -42,11 +43,22 @@ pipeline {
                 bat 'npm run build'
             }
         }
-                
-                    stage('SonarQube Code Analysis') {
+
+        stage('SonarQube Code Analysis') {
             steps {
-                withSonarQubeEnv('sonarqube') {
-                    bat 'mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:5.8.0.7211:sonar -Dsonar.projectKey=hm-retail -Dsonar.projectName="H&M Retail" -Dsonar.token=%SONAR_AUTH_TOKEN%'
+                withCredentials([
+                    string(
+                        credentialsId: 'sonar-token',
+                        variable: 'SONAR_AUTH_TOKEN'
+                    )
+                ]) {
+                    echo 'SonarQube credentials loaded successfully.'
+
+                    withSonarQubeEnv('sonarqube') {
+                        bat '''
+                            mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:5.8.0.7211:sonar -Dsonar.projectKey=hm-retail -Dsonar.projectName="H&M Retail" -Dsonar.token=%SONAR_AUTH_TOKEN%
+                        '''
+                    }
                 }
             }
         }
@@ -56,9 +68,11 @@ pipeline {
         success {
             echo 'H&M Retail CI pipeline completed successfully.'
         }
+
         failure {
             echo 'CI pipeline failed. Check the stage logs for details.'
         }
+
         always {
             echo 'H&M Retail CI pipeline finished.'
         }
