@@ -3,11 +3,15 @@ package com.hm.order.controller;
 
 import com.hm.order.client.ProductResponse;
 import com.hm.order.client.ProductServiceClient;
+import com.hm.order.client.ProductSizeResponse;
+import com.hm.order.client.InventoryServiceClient;
 import com.hm.order.model.Order;
 import com.hm.order.repository.OrderRepository;
 
 import jakarta.validation.Valid;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -22,14 +26,21 @@ import java.util.List;
 @CrossOrigin(origins = "http://localhost:5173")
 public class OrderController {
 
+    private static final Logger log =
+            LoggerFactory.getLogger(OrderController.class);
+
     private final OrderRepository orderRepository;
     private final ProductServiceClient productServiceClient;
+    private final InventoryServiceClient inventoryServiceClient;
 
     public OrderController(
             OrderRepository orderRepository,
-            ProductServiceClient productServiceClient) {
+            ProductServiceClient productServiceClient,
+            InventoryServiceClient inventoryServiceClient) {
+
         this.orderRepository = orderRepository;
         this.productServiceClient = productServiceClient;
+        this.inventoryServiceClient = inventoryServiceClient;
     }
 
     @GetMapping
@@ -59,7 +70,28 @@ public class OrderController {
 
         reserveStock(order);
 
-        return orderRepository.save(order);
+        Order savedOrder = orderRepository.save(order);
+
+        synchronizeInventory(order.getProductId());
+
+        return savedOrder;
+    }
+
+    private void synchronizeInventory(Long productId) {
+        try {
+            List<ProductSizeResponse> latestSizes =
+                    productServiceClient.getProductSizes(productId);
+
+            inventoryServiceClient.synchronizeStock(
+                    productId, latestSizes);
+
+            log.info("Inventory synchronized for product {}", productId);
+
+        } catch (RestClientException ex) {
+            log.error(
+                    "Order saved, but inventory synchronization failed for product {}",
+                    productId, ex);
+        }
     }
 
     @PutMapping("/{id}")
@@ -112,6 +144,7 @@ public class OrderController {
             throw new ResponseStatusException(
                     HttpStatus.BAD_GATEWAY,
                     "Unable to reserve product stock");
+
         } catch (RestClientException ex) {
             throw new ResponseStatusException(
                     HttpStatus.SERVICE_UNAVAILABLE,
@@ -136,6 +169,7 @@ public class OrderController {
             throw new ResponseStatusException(
                     HttpStatus.NOT_FOUND,
                     "Product not found: " + productId);
+
         } catch (RestClientException ex) {
             throw new ResponseStatusException(
                     HttpStatus.SERVICE_UNAVAILABLE,
